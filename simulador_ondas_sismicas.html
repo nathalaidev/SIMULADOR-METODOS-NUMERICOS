@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Métodos Numéricos Sísmicos - Mesa de Los Santos</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for smooth mathematical plotting -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- FontAwesome icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            dark: '#0B0F17',
+                            card: '#131A27',
+                            border: '#1E293B',
+                            accent: '#06B6D4', // Cyan
+                            purple: '#8B5CF6',
+                            emerald: '#10B981',
+                            amber: '#F59E0B',
+                            rose: '#F43F5E'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Fira Code', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0B0F17;
+            color: #E2E8F0;
+        }
+        .tab-btn.active {
+            border-bottom: 2px solid #06B6D4;
+            color: #06B6D4;
+            background-color: rgba(6, 182, 212, 0.08);
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0B0F17;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1E293B;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col justify-between">
+
+    <!-- TOP HEADER -->
+    <header class="bg-brand-card border-b border-brand-border sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center space-x-3">
+                    <div class="p-2 bg-brand-accent/10 rounded-lg text-brand-accent">
+                        <i class="fa-solid font-bold fa-volcano text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-bold text-white leading-tight">Simulador de Métodos Numéricos Sísmicos</h1>
+                        <p class="text-xs text-slate-400">Nido Sísmico de la Mesa de Los Santos • UDI 2026</p>
+                    </div>
+                </div>
+                <div class="hidden md:flex items-center space-x-4 text-xs text-slate-400 border-l border-brand-border pl-4">
+                    <div>
+                        <span class="text-slate-500 block"></span>
+                        <span class="text-slate-300 font-medium"></span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 block"></span>
+                        <span class="text-slate-300 font-medium"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- NAVIGATION TABS -->
+    <div class="bg-brand-dark border-b border-brand-border">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <nav class="flex space-x-2 overflow-x-auto py-2" id="nav-tabs">
+                <button onclick="switchTab('integration')" id="tab-integration" class="tab-btn active px-4 py-2 text-sm font-medium rounded-t-md transition-all flex items-center space-x-2 whitespace-nowrap">
+                    <i class="fa-solid fa-chart-area"></i>
+                    <span>1. Integración (Acelerogramas)</span>
+                </button>
+                <button onclick="switchTab('iterative')" id="tab-iterative" class="tab-btn px-4 py-2 text-sm font-medium rounded-t-md text-slate-400 hover:text-slate-200 transition-all flex items-center space-x-2 whitespace-nowrap">
+                    <i class="fa-solid fa-border-all"></i>
+                    <span>2. Métodos Iterativos (Malla 2D/3D)</span>
+                </button>
+                <button onclick="switchTab('hpc')" id="tab-hpc" class="tab-btn px-4 py-2 text-sm font-medium rounded-t-md text-slate-400 hover:text-slate-200 transition-all flex items-center space-x-2 whitespace-nowrap">
+                    <i class="fa-solid fa-server"></i>
+                    <span>3. HPC & Ley de Amdahl</span>
+                </button>
+            </nav>
+        </div>
+    </div>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-grow w-full">
+
+        <!-- ================= SECTION 1: INTEGRATION NUMERICA ================= -->
+        <section id="sec-integration" class="space-y-6">
+            <!-- Context Banner -->
+            <div class="bg-brand-card p-4 rounded-xl border border-brand-border flex flex-col md:flex-row justify-between gap-4 items-start md:items-center">
+                <div>
+                    <h2 class="text-md font-semibold text-white flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-brand-accent"></span>
+                        Integración de Acelerogramas Sísmicos
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-1">
+                        Aproximación de la velocidad y energía acumulada del suelo integrando la onda de aceleración $a(t)$ usando 
+                        <strong class="text-brand-accent">Trapecio Compuesto</strong> y <strong class="text-brand-purple">Simpson 1/3</strong>.
+                    </p>
+                </div>
+                <div class="flex items-center gap-2 text-xs font-mono bg-brand-dark px-3 py-1.5 rounded-lg border border-brand-border text-slate-300">
+                    <i class="fa-solid fa-code text-brand-accent"></i>
+                    <span>Python: trapecio_compuesto() & simpson_un_tercio()</span>
+                </div>
+            </div>
+
+            <!-- Controls & Visualization Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Controls Panel -->
+                <div class="bg-brand-card p-5 rounded-xl border border-brand-border space-y-4">
+                    <h3 class="text-sm font-semibold text-slate-200 border-b border-brand-border pb-2 flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-brand-accent"></i> Parámetros de Entrada
+                    </h3>
+                    
+                    <!-- Sub-intervals Slider (ampliado hasta 500) -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-400">Número de Intervalos ($n$ - Par):</span>
+                            <span id="lbl-n" class="font-mono text-brand-accent font-bold">12</span>
+                        </div>
+                        <input type="range" id="input-n" min="2" max="500" step="2" value="12" class="w-full accent-cyan-500 bg-brand-dark rounded-lg cursor-pointer">
+                    </div>
+
+                    <!-- Step size h (AMPLIADO HASTA 500s) -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-400">Paso de Tiempo ($h$ en segundos):</span>
+                            <span id="lbl-h" class="font-mono text-brand-accent font-bold">0.10 s</span>
+                        </div>
+                        <input type="range" id="input-h" min="0.1" max="500.0" step="0.5" value="0.10" class="w-full accent-cyan-500 bg-brand-dark rounded-lg cursor-pointer">
+                    </div>
+
+                    <!-- Frequency / Wave Complexity -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-400">Frecuencia de Onda (Hz):</span>
+                            <span id="lbl-freq" class="font-mono text-brand-accent font-bold">2.5 Hz</span>
+                        </div>
+                        <input type="range" id="input-freq" min="0.01" max="5" step="0.05" value="2.5" class="w-full accent-cyan-500 bg-brand-dark rounded-lg cursor-pointer">
+                    </div>
+
+                    <button onclick="calculateIntegration()" class="w-full py-2.5 bg-brand-accent hover:bg-cyan-600 text-slate-950 font-bold rounded-lg text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20">
+                        <i class="fa-solid fa-play"></i> Recalcular Integrales
+                    </button>
+
+                    <!-- Calculated Comparison Box -->
+                    <div class="pt-4 border-t border-brand-border space-y-3">
+                        <h4 class="text-xs font-semibold text-slate-300">Resultados Obtenidos:</h4>
+                        
+                        <div class="bg-brand-dark/70 p-3 rounded-lg border border-brand-border flex justify-between items-center">
+                            <div>
+                                <span class="text-xs text-slate-400 block">Trapecio Compuesto:</span>
+                                <span id="res-trapezoid" class="text-sm font-mono font-bold text-brand-accent">0.0000</span>
+                            </div>
+                            <span class="text-xs bg-cyan-500/10 text-cyan-400 px-2 py-0.5 rounded border border-cyan-500/20 font-mono">Líneas $O(h^2)$</span>
+                        </div>
+
+                        <div class="bg-brand-dark/70 p-3 rounded-lg border border-brand-border flex justify-between items-center">
+                            <div>
+                                <span class="text-xs text-slate-400 block">Simpson 1/3 Compuesto:</span>
+                                <span id="res-simpson" class="text-sm font-mono font-bold text-brand-purple">0.0000</span>
+                            </div>
+                            <span class="text-xs bg-purple-500/10 text-purple-400 px-2 py-0.5 rounded border border-purple-500/20 font-mono">Parábolas $O(h^4)$</span>
+                        </div>
+
+                        <div class="p-2 bg-slate-900/50 rounded border border-slate-800 text-xs text-slate-400">
+                            <i class="fa-solid fa-triangle-exclamation text-brand-amber mr-1"></i>
+                            <span id="diff-note">Diferencia de aproximación: 0.000%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Canvas Graphical Simulation -->
+                <div class="lg:col-span-2 bg-brand-card p-5 rounded-xl border border-brand-border flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+                            <i class="fa-solid fa-wave-square text-brand-accent"></i> Acelerograma y Área de Integración
+                        </h3>
+                        <div class="flex gap-4 text-xs">
+                            <span class="flex items-center gap-1.5 text-cyan-400"><span class="w-3 h-0.5 bg-cyan-400 inline-block"></span> Trapecio</span>
+                            <span class="flex items-center gap-1.5 text-purple-400"><span class="w-3 h-0.5 bg-purple-400 inline-block"></span> Simpson 1/3</span>
+                        </div>
+                    </div>
+                    
+                    <div class="relative w-full h-72 sm:h-80 bg-brand-dark rounded-lg overflow-hidden border border-brand-border">
+                        <canvas id="canvas-integration" class="w-full h-full"></canvas>
+                    </div>
+
+                    <div class="mt-4 grid grid-cols-2 gap-4 text-xs">
+                        <div class="p-3 bg-brand-dark rounded-lg border border-brand-border">
+                            <strong class="text-slate-300 block mb-1">¿Por qué Simpson es mejor en sismos?</strong>
+                            <p class="text-slate-400 leading-relaxed">
+                                Las ondas sísmicas del Nido de Los Santos son curvas oscilatorias continuas. Simpson 1/3 usa curvas parabólicas que se adaptan mucho mejor al perfil que las líneas rectas del Trapecio.
+                            </p>
+                        </div>
+                        <div class="p-3 bg-brand-dark rounded-lg border border-brand-border">
+                            <strong class="text-slate-300 block mb-1">Restricción Matemática:</strong>
+                            <p class="text-slate-400 leading-relaxed">
+                                Simpson 1/3 requiere estrictamente que el número de subintervalos $n$ sea un número **par** para poder agrupar los puntos de a tres.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SECTION 2: METODOS ITERATIVOS ================= -->
+        <section id="sec-iterative" class="space-y-6 hidden">
+            <!-- Context Banner -->
+            <div class="bg-brand-card p-4 rounded-xl border border-brand-border flex flex-col md:flex-row justify-between gap-4 items-start md:items-center">
+                <div>
+                    <h2 class="text-md font-semibold text-white flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-brand-purple"></span>
+                        Solución de la Malla del Terreno ($A \mathbf{x} = \mathbf{b}$)
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-1">
+                        Comparación de convergencia entre el <strong class="text-brand-accent">Método de Jacobi</strong> (actualización en bloque paralelizable) y 
+                        <strong class="text-brand-emerald">Gauss-Seidel</strong> (actualización inmediata).
+                    </p>
+                </div>
+                <div class="flex items-center gap-2 text-xs font-mono bg-brand-dark px-3 py-1.5 rounded-lg border border-brand-border text-slate-300">
+                    <i class="fa-solid fa-microchip text-brand-purple"></i>
+                    <span>Ecuación de Onda Discretizada</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Controls & Matrix Setup -->
+                <div class="bg-brand-card p-5 rounded-xl border border-brand-border space-y-4">
+                    <h3 class="text-sm font-semibold text-slate-200 border-b border-brand-border pb-2 flex items-center gap-2">
+                        <i class="fa-solid fa-gears text-brand-purple"></i> Configuración de la Malla
+                    </h3>
+
+                    <div>
+                        <label class="text-xs text-slate-400 block mb-1">Preset de Malla Sísmica:</label>
+                        <select id="select-matrix-preset" onchange="loadMatrixPreset()" class="w-full bg-brand-dark border border-brand-border rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-brand-purple">
+                            <option value="heterogeneous">Terreno Heterogéneo Mesa de Los Santos (4x4)</option>
+                            <option value="dense">Malla de Alta Densidad Escarpada (4x4)</option>
+                            <option value="simple">Malla de Homogénea Controlada (3x3)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-400">Tolerancia de Convergencia ($\epsilon$):</span>
+                            <span id="lbl-tol" class="font-mono text-brand-purple font-bold">1e-4</span>
+                        </div>
+                        <input type="range" id="input-tol" min="1" max="6" value="4" class="w-full accent-purple-500 bg-brand-dark rounded-lg cursor-pointer" oninput="updateTolLabel()">
+                    </div>
+
+                    <div class="flex gap-2">
+                        <button onclick="runIterativeSolvers()" class="flex-1 py-2.5 bg-brand-purple hover:bg-purple-600 text-white font-bold rounded-lg text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-purple-500/20">
+                            <i class="fa-solid fa-bolt"></i> Resolver Malla
+                        </button>
+                        <button onclick="stepIterativeSolvers()" class="px-3 py-2.5 bg-brand-dark hover:bg-slate-800 text-slate-300 font-semibold rounded-lg text-xs border border-brand-border flex items-center justify-center gap-1">
+                            <i class="fa-solid fa-step-forward"></i> Paso a Paso
+                        </button>
+                    </div>
+
+                    <!-- Solver Comparison Summary Cards -->
+                    <div class="pt-4 border-t border-brand-border space-y-3">
+                        <h4 class="text-xs font-semibold text-slate-300">Resumen de Iteraciones:</h4>
+                        
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="bg-brand-dark p-3 rounded-lg border border-brand-border text-center">
+                                <span class="text-xs text-slate-400 block">Jacobi</span>
+                                <span id="iter-jacobi-count" class="text-lg font-mono font-bold text-brand-accent">0</span>
+                                <span class="text-[10px] text-slate-500 block">iteraciones</span>
+                            </div>
+
+                            <div class="bg-brand-dark p-3 rounded-lg border border-brand-border text-center">
+                                <span class="text-xs text-slate-400 block">Gauss-Seidel</span>
+                                <span id="iter-seidel-count" class="text-lg font-mono font-bold text-brand-emerald">0</span>
+                                <span class="text-[10px] text-slate-500 block">iteraciones</span>
+                            </div>
+                        </div>
+
+                        <div class="p-2.5 bg-slate-900/60 rounded border border-slate-800 text-xs text-slate-400 leading-relaxed">
+                            <i class="fa-solid fa-lightbulb text-brand-amber mr-1"></i>
+                            <strong>Dato HPC Clave:</strong> Aunque Gauss-Seidel usa menos iteraciones, <strong>Jacobi es mucho más fácil de paralelizar</strong> en el clúster porque los nodos no dependen de los resultados inmediatos de sus vecinos durante el ciclo.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Convergence Chart & Grid State -->
+                <div class="lg:col-span-2 space-y-6">
+                    <!-- Chart -->
+                    <div class="bg-brand-card p-5 rounded-xl border border-brand-border">
+                        <div class="flex justify-between items-center mb-2">
+                            <h3 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+                                <i class="fa-solid fa-chart-line text-brand-purple"></i> Curva de Convergencia del Error (Log Scale)
+                            </h3>
+                            <div class="flex gap-4 text-xs">
+                                <span class="flex items-center gap-1.5 text-cyan-400"><span class="w-3 h-0.5 bg-cyan-400 inline-block"></span> Jacobi</span>
+                                <span class="flex items-center gap-1.5 text-emerald-400"><span class="w-3 h-0.5 bg-emerald-400 inline-block"></span> Gauss-Seidel</span>
+                            </div>
+                        </div>
+                        <div class="relative w-full h-60">
+                            <canvas id="chart-convergence"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Visual Grid Heatmap Representation -->
+                    <div class="bg-brand-card p-5 rounded-xl border border-brand-border">
+                        <h3 class="text-sm font-semibold text-slate-200 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-border-all text-brand-accent"></i> Estado de Dispersión de la Malla Sísmica
+                        </h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <span class="text-xs font-mono text-cyan-400 block mb-2 text-center">Valores Jacobi (x_new):</span>
+                                <div id="grid-jacobi-visual" class="grid grid-cols-4 gap-2 bg-brand-dark p-3 rounded-lg border border-brand-border">
+                                    <!-- Rendered dynamically -->
+                                </div>
+                            </div>
+                            <div>
+                                <span class="text-xs font-mono text-emerald-400 block mb-2 text-center">Valores Gauss-Seidel (x):</span>
+                                <div id="grid-seidel-visual" class="grid grid-cols-4 gap-2 bg-brand-dark p-3 rounded-lg border border-brand-border">
+                                    <!-- Rendered dynamically -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SECTION 3: HPC & AMDAHL ================= -->
+        <section id="sec-hpc" class="space-y-6 hidden">
+            <!-- Context Banner -->
+            <div class="bg-brand-card p-4 rounded-xl border border-brand-border flex flex-col md:flex-row justify-between gap-4 items-start md:items-center">
+                <div>
+                    <h2 class="text-md font-semibold text-white flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-brand-emerald"></span>
+                        Calculadora de Rendimiento HPC y Ley de Amdahl
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-1">
+                        Evaluación del Factor de Aceleración ($S_p = T_1 / T_p$) y Eficiencia ($E_p = S_p / p$) en la red privada de nodos.
+                    </p>
+                </div>
+                <div class="flex items-center gap-2 text-xs font-mono bg-brand-dark px-3 py-1.5 rounded-lg border border-brand-border text-slate-300">
+                    <i class="fa-solid fa-network-wired text-brand-emerald"></i>
+                    <span>Subred 192.168.10.0/24 • NFS + OpenSSH</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Controls -->
+                <div class="bg-brand-card p-5 rounded-xl border border-brand-border space-y-5">
+                    <h3 class="text-sm font-semibold text-slate-200 border-b border-brand-border pb-2 flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-brand-emerald"></i> Simulación de Nodos Clúster
+                    </h3>
+
+                    <!-- Number of Processors / Nodes (p) -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-400">Número de Nodos Activos ($p$):</span>
+                            <span id="lbl-p" class="font-mono text-brand-emerald font-bold text-sm">3 Nodos</span>
+                        </div>
+                        <input type="range" id="input-p" min="1" max="16" value="3" class="w-full accent-emerald-500 bg-brand-dark rounded-lg cursor-pointer" oninput="updateHPC()">
+                        <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                            <span>1 (Secuencial)</span>
+                            <span>3 (Proyecto UDI)</span>
+                            <span>16 (Escala)</span>
+                        </div>
+                    </div>
+
+                    <!-- Serial Fraction (f) -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-400">Fracción Secuencial ($f$ no paralelizable):</span>
+                            <span id="lbl-f" class="font-mono text-brand-emerald font-bold text-sm">10%</span>
+                        </div>
+                        <input type="range" id="input-f" min="0.01" max="0.5" step="0.01" value="0.10" class="w-full accent-emerald-500 bg-brand-dark rounded-lg cursor-pointer" oninput="updateHPC()">
+                        <span class="text-[10px] text-slate-500 block mt-1">Incluye latencia de red LAN, montaje NFS y sincronización MPI.</span>
+                    </div>
+
+                    <!-- Single node Base Time T1 -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-400">Tiempo Secuencial Base ($T_1$):</span>
+                            <span id="lbl-t1" class="font-mono text-slate-300 font-bold">120.0 s</span>
+                        </div>
+                        <input type="range" id="input-t1" min="10" max="500" step="10" value="120" class="w-full accent-emerald-500 bg-brand-dark rounded-lg cursor-pointer" oninput="updateHPC()">
+                    </div>
+
+                    <!-- Output Metrics Summary Cards -->
+                    <div class="pt-4 border-t border-brand-border space-y-3">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="bg-brand-dark p-3 rounded-lg border border-brand-border">
+                                <span class="text-[11px] text-slate-400 block">Speedup ($S_p$):</span>
+                                <span id="res-speedup" class="text-xl font-mono font-bold text-brand-emerald">2.50x</span>
+                            </div>
+                            <div class="bg-brand-dark p-3 rounded-lg border border-brand-border">
+                                <span class="text-[11px] text-slate-400 block">Eficiencia ($E_p$):</span>
+                                <span id="res-efficiency" class="text-xl font-mono font-bold text-brand-accent">83.3%</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-brand-dark p-3 rounded-lg border border-brand-border flex justify-between items-center">
+                            <span class="text-xs text-slate-400">Tiempo Paralelo ($T_p$):</span>
+                            <span id="res-tp" class="text-sm font-mono font-bold text-brand-amber">48.00 s</span>
+                        </div>
+
+                        <div class="p-3 bg-slate-900/80 rounded-lg border border-slate-800 text-xs space-y-1 font-mono">
+                            <div class="text-slate-400">Fórmula Amdahl:</div>
+                            <div class="text-brand-emerald text-center py-1">S_p = 1 / (f + (1 - f) / p)</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts (Speedup & Efficiency Curves) -->
+                <div class="lg:col-span-2 space-y-6">
+                    <div class="bg-brand-card p-5 rounded-xl border border-brand-border">
+                        <div class="flex justify-between items-center mb-2">
+                            <h3 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+                                <i class="fa-solid fa-chart-area text-brand-emerald"></i> Curva Teórica de Aceleración (Speedup vs. Nodos)
+                            </h3>
+                            <span class="text-xs bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded border border-emerald-500/20 font-mono">Ley de Amdahl</span>
+                        </div>
+                        <div class="relative w-full h-64">
+                            <canvas id="chart-speedup"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="bg-brand-card p-5 rounded-xl border border-brand-border">
+                        <h3 class="text-sm font-semibold text-slate-200 mb-2 flex items-center gap-2">
+                            <i class="fa-solid fa-network-wired text-brand-accent"></i> Topología del Clúster Implementado en el Proyecto
+                        </h3>
+                        <div class="grid grid-cols-3 gap-3 text-center">
+                            <div class="p-3 bg-brand-dark rounded-lg border border-cyan-500/30">
+                                <div class="w-8 h-8 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center mx-auto mb-1 text-xs">
+                                    <i class="fa-solid fa-server"></i>
+                                </div>
+                                <span class="text-xs font-bold text-slate-200 block">hpc-master</span>
+                                <span class="text-[10px] font-mono text-cyan-400 block">192.168.10.10</span>
+                                <span class="text-[9px] text-slate-500 mt-1 block">NFS Server / SSH Keys</span>
+                            </div>
+
+                            <div class="p-3 bg-brand-dark rounded-lg border border-purple-500/30">
+                                <div class="w-8 h-8 rounded-full bg-purple-500/20 text-purple-400 flex items-center justify-center mx-auto mb-1 text-xs">
+                                    <i class="fa-solid fa-microchip"></i>
+                                </div>
+                                <span class="text-xs font-bold text-slate-200 block">hpc-node01</span>
+                                <span class="text-[10px] font-mono text-purple-400 block">192.168.10.11</span>
+                                <span class="text-[9px] text-slate-500 mt-1 block">Sub-malla 1 (MPI)</span>
+                            </div>
+
+                            <div class="p-3 bg-brand-dark rounded-lg border border-emerald-500/30">
+                                <div class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto mb-1 text-xs">
+                                    <i class="fa-solid fa-microchip"></i>
+                                </div>
+                                <span class="text-xs font-bold text-slate-200 block">hpc-node02</span>
+                                <span class="text-[10px] font-mono text-emerald-400 block">192.168.10.12</span>
+                                <span class="text-[9px] text-slate-500 mt-1 block">Sub-malla 2 (MPI)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-brand-card border-t border-brand-border py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2">
+            <div>
+                <span>Proyecto Integrador de Ingeniería de Sistemas • </span>
+                <span class="text-slate-400">Universidad de Investigación y Desarrollo (UDI)</span>
+            </div>
+            <div class="font-mono text-[11px] text-slate-400">
+                Propagación de Ondas Sísmicas desde el Nido Sísmico de la Mesa de Los Santos
+            </div>
+        </div>
+    </footer>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // TAB SWITCHING LOGIC
+        function switchTab(tabId) {
+            ['integration', 'iterative', 'hpc'].forEach(t => {
+                document.getElementById(`sec-${t}`).classList.add('hidden');
+                document.getElementById(`tab-${t}`).classList.remove('active');
+                document.getElementById(`tab-${t}`).classList.add('text-slate-400');
+            });
+
+            document.getElementById(`sec-${tabId}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tabId}`);
+            activeBtn.classList.add('active');
+            activeBtn.classList.remove('text-slate-400');
+
+            // Trigger canvas/chart resize refreshes
+            if (tabId === 'integration') drawIntegrationCanvas();
+            if (tabId === 'iterative') {
+                if (convergenceChart) convergenceChart.resize();
+            }
+            if (tabId === 'hpc') {
+                if (speedupChart) speedupChart.resize();
+            }
+        }
+
+        // =========================================================================
+        // SECTION 1: INTEGRATION METHODS (Trapezoidal vs Simpson 1/3)
+        // =========================================================================
+
+        const inputN = document.getElementById('input-n');
+        const inputH = document.getElementById('input-h');
+        const inputFreq = document.getElementById('input-freq');
+
+        inputN.addEventListener('input', () => {
+            document.getElementById('lbl-n').innerText = inputN.value;
+            calculateIntegration();
+        });
+        inputH.addEventListener('input', () => {
+            const val = parseFloat(inputH.value);
+            document.getElementById('lbl-h').innerText = val >= 10 ? val.toFixed(0) + ' s' : val.toFixed(1) + ' s';
+            calculateIntegration();
+        });
+        inputFreq.addEventListener('input', () => {
+            document.getElementById('lbl-freq').innerText = parseFloat(inputFreq.value).toFixed(2) + ' Hz';
+            calculateIntegration();
+        });
+
+        // Synthetic Accelerogram function a(t)
+        function accelWave(t, freq) {
+            // Evaluamos la onda senoidal básica adaptada para demostración matemática
+            return Math.abs(Math.sin(2 * Math.PI * freq * t)) * 9.81; // m/s^2
+        }
+
+        // Native Python implementations translated to JS
+        function trapecioCompuesto(f_values, h) {
+            const n = f_values.length - 1;
+            let suma = f_values[0] + f_values[n];
+            for (let i = 1; i < n; i++) {
+                suma += 2 * f_values[i];
+            }
+            return (h / 2.0) * suma;
+        }
+
+        function simpsonUnTercio(f_values, h) {
+            const n = f_values.length - 1;
+            if (n % 2 !== 0) return trapecioCompuesto(f_values, h); // Fallback
+            let suma = f_values[0] + f_values[n];
+            for (let i = 1; i < n; i++) {
+                if (i % 2 === 0) {
+                    suma += 2 * f_values[i];
+                } else {
+                    suma += 4 * f_values[i];
+                }
+            }
+            return (h / 3.0) * suma;
+        }
+
+        let currentWaveData = { t: [], y: [] };
+
+        function calculateIntegration() {
+            const n = parseInt(inputN.value);
+            const h = parseFloat(inputH.value);
+            const freq = parseFloat(inputFreq.value);
+
+            const t = [];
+            const y = [];
+            for (let i = 0; i <= n; i++) {
+                const ti = i * h;
+                t.push(ti);
+                y.push(accelWave(ti, freq));
+            }
+
+            currentWaveData = { t, y, n, h };
+
+            const resTrap = trapecioCompuesto(y, h);
+            const resSimp = simpsonUnTercio(y, h);
+
+            document.getElementById('res-trapezoid').innerText = resTrap.toFixed(4) + ' m/s';
+            document.getElementById('res-simpson').innerText = resSimp.toFixed(4) + ' m/s';
+
+            const diff = resSimp === 0 ? 0 : Math.abs((resSimp - resTrap) / resSimp) * 100;
+            document.getElementById('diff-note').innerText = `Diferencia de aproximación: ${diff.toFixed(3)}%`;
+
+            drawIntegrationCanvas();
+        }
+
+        function drawIntegrationCanvas() {
+            const canvas = document.getElementById('canvas-integration');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            
+            // Adjust resolution
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+
+            const width = canvas.width;
+            const height = canvas.height;
+            const padding = 45;
+
+            ctx.clearRect(0, 0, width, height);
+
+            const { t, y, n, h } = currentWaveData;
+            if (!t || t.length === 0) return;
+
+            const maxT = t[t.length - 1];
+            const minY = 0;
+            const maxY = Math.max(...y, 10);
+
+            const mapX = (val) => padding + (val / (maxT || 1)) * (width - 2 * padding);
+            const mapY = (val) => height - padding - ((val - minY) / (maxY - minY)) * (height - 2 * padding);
+            const zeroY = mapY(0);
+
+            // Draw Zero Axis
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(padding, zeroY);
+            ctx.lineTo(width - padding, zeroY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Draw Trapezoids (Cyan fill/lines)
+            ctx.fillStyle = 'rgba(6, 182, 212, 0.12)';
+            ctx.strokeStyle = '#06B6D4';
+            ctx.lineWidth = 1.5;
+
+            for (let i = 0; i < n; i++) {
+                const x1 = mapX(t[i]);
+                const y1 = mapY(y[i]);
+                const x2 = mapX(t[i+1]);
+                const y2 = mapY(y[i+1]);
+
+                ctx.beginPath();
+                ctx.moveTo(x1, zeroY);
+                ctx.lineTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.lineTo(x2, zeroY);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            // Draw Simpson Parabolas overlay (Purple dotted curves)
+            ctx.strokeStyle = '#8B5CF6';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 4]);
+            for (let i = 0; i < n; i += 2) {
+                if (i + 2 <= n) {
+                    const x0 = mapX(t[i]);
+                    const x1 = mapX(t[i+1]);
+                    const x2 = mapX(t[i+2]);
+                    const y0 = mapY(y[i]);
+                    const y1 = mapY(y[i+1]);
+                    const y2 = mapY(y[i+2]);
+
+                    ctx.beginPath();
+                    ctx.moveTo(x0, y0);
+                    const controlY = 2 * y1 - 0.5 * y0 - 0.5 * y2;
+                    ctx.quadraticCurveTo(x1, controlY, x2, y2);
+                    ctx.stroke();
+                }
+            }
+            ctx.setLineDash([]);
+
+            // Draw Discrete Sample Points (se simplifica si n > 50 para evitar saturación)
+            const showDots = n <= 50;
+            for (let i = 0; i <= n; i++) {
+                const px = mapX(t[i]);
+                const py = mapY(y[i]);
+                if (showDots) {
+                    ctx.fillStyle = '#06B6D4';
+                    ctx.beginPath();
+                    ctx.arc(px, py, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Dibujar etiquetas de tiempo seleccionadas
+                const stepLabel = Math.ceil(n / 6);
+                if (i % stepLabel === 0 || i === n) {
+                    ctx.fillStyle = '#94A3B8';
+                    ctx.font = '10px Inter';
+                    ctx.textAlign = 'center';
+                    const tVal = i * h;
+                    const tText = tVal >= 100 ? tVal.toFixed(0) + 's' : tVal.toFixed(1) + 's';
+                    ctx.fillText(tText, px, height - 15);
+                }
+            }
+
+            // Canvas Labels
+            ctx.fillStyle = '#94A3B8';
+            ctx.font = '10px Inter';
+            ctx.textAlign = 'left';
+            ctx.fillText('Aceleración a(t)', 10, 20);
+        }
+
+        // =========================================================================
+        // SECTION 2: ITERATIVE LINEAR SOLVERS (Jacobi vs Gauss-Seidel)
+        // =========================================================================
+
+        const PRESETS = {
+            heterogeneous: {
+                A: [
+                    [10, -1, 2, 0],
+                    [-1, 11, -1, 3],
+                    [2, -1, 10, -1],
+                    [0, 3, -1, 8]
+                ],
+                b: [6, 25, -11, 15]
+            },
+            dense: {
+                A: [
+                    [4, -1, 0, 0],
+                    [-1, 4, -1, 0],
+                    [0, -1, 4, -1],
+                    [0, 0, -1, 4]
+                ],
+                b: [1, 2, 1, 2]
+            },
+            simple: {
+                A: [
+                    [5, -1, 1],
+                    [1, 6, -2],
+                    [-2, 1, 8]
+                ],
+                b: [10, 14, 20]
+            }
+        };
+
+        let currentA = PRESETS.heterogeneous.A;
+        let currentB = PRESETS.heterogeneous.b;
+        let convergenceChart = null;
+
+        function loadMatrixPreset() {
+            const key = document.getElementById('select-matrix-preset').value;
+            currentA = PRESETS[key].A;
+            currentB = PRESETS[key].b;
+            runIterativeSolvers();
+        }
+
+        function updateTolLabel() {
+            const val = document.getElementById('input-tol').value;
+            document.getElementById('lbl-tol').innerText = `1e-${val}`;
+            runIterativeSolvers();
+        }
+
+        function runIterativeSolvers() {
+            const tolExp = parseInt(document.getElementById('input-tol').value);
+            const tol = Math.pow(10, -tolExp);
+            const maxIter = 50;
+
+            const n = currentB.length;
+            
+            // Jacobi Implementation
+            let x_jacobi = new Array(n).fill(0);
+            let errors_jacobi = [];
+            let iter_jacobi = 0;
+
+            for (let it = 0; it < maxIter; it++) {
+                let x_new = new Array(n).fill(0);
+                for (let i = 0; i < n; i++) {
+                    let suma = 0;
+                    for (let j = 0; j < n; j++) {
+                        if (j !== i) suma += currentA[i][j] * x_jacobi[j];
+                    }
+                    x_new[i] = (currentB[i] - suma) / currentA[i][i];
+                }
+                
+                let diff = 0;
+                for (let k = 0; k < n; k++) {
+                    diff = Math.max(diff, Math.abs(x_new[k] - x_jacobi[k]));
+                }
+                errors_jacobi.push(diff);
+                x_jacobi = [...x_new];
+                iter_jacobi++;
+                if (diff < tol) break;
+            }
+
+            // Gauss-Seidel Implementation
+            let x_seidel = new Array(n).fill(0);
+            let errors_seidel = [];
+            let iter_seidel = 0;
+
+            for (let it = 0; it < maxIter; it++) {
+                let x_old = [...x_seidel];
+                for (let i = 0; i < n; i++) {
+                    let suma = 0;
+                    for (let j = 0; j < n; j++) {
+                        if (j !== i) suma += currentA[i][j] * x_seidel[j];
+                    }
+                    x_seidel[i] = (currentB[i] - suma) / currentA[i][i];
+                }
+
+                let diff = 0;
+                for (let k = 0; k < n; k++) {
+                    diff = Math.max(diff, Math.abs(x_seidel[k] - x_old[k]));
+                }
+                errors_seidel.push(diff);
+                iter_seidel++;
+                if (diff < tol) break;
+            }
+
+            // Update UI Counters
+            document.getElementById('iter-jacobi-count').innerText = iter_jacobi;
+            document.getElementById('iter-seidel-count').innerText = iter_seidel;
+
+            renderConvergenceChart(errors_jacobi, errors_seidel);
+            renderGridVisuals(x_jacobi, x_seidel);
+        }
+
+        function stepIterativeSolvers() {
+            runIterativeSolvers();
+        }
+
+        function renderConvergenceChart(errJacobi, errSeidel) {
+            const ctx = document.getElementById('chart-convergence').getContext('2d');
+
+            const labels = Array.from({ length: Math.max(errJacobi.length, errSeidel.length) }, (_, i) => i + 1);
+
+            if (convergenceChart) convergenceChart.destroy();
+
+            convergenceChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Jacobi',
+                            data: errJacobi,
+                            borderColor: '#06B6D4',
+                            backgroundColor: 'rgba(6, 182, 212, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.2
+                        },
+                        {
+                            label: 'Gauss-Seidel',
+                            data: errSeidel,
+                            borderColor: '#10B981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            type: 'logarithmic',
+                            grid: { color: '#1E293B' },
+                            ticks: { color: '#94A3B8' }
+                        },
+                        x: {
+                            grid: { color: '#1E293B' },
+                            ticks: { color: '#94A3B8' }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        function renderGridVisuals(xJac, xSeid) {
+            const containerJ = document.getElementById('grid-jacobi-visual');
+            const containerS = document.getElementById('grid-seidel-visual');
+
+            containerJ.innerHTML = '';
+            containerS.innerHTML = '';
+
+            const cols = xJac.length;
+            containerJ.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+            containerS.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+
+            xJac.forEach((val, idx) => {
+                const box = document.createElement('div');
+                box.className = 'bg-brand-card p-2 rounded text-center border border-brand-border';
+                box.innerHTML = `<span class="text-[10px] text-slate-500 block">x[${idx}]</span><span class="text-xs font-mono font-bold text-cyan-400">${val.toFixed(2)}</span>`;
+                containerJ.appendChild(box);
+            });
+
+            xSeid.forEach((val, idx) => {
+                const box = document.createElement('div');
+                box.className = 'bg-brand-card p-2 rounded text-center border border-brand-border';
+                box.innerHTML = `<span class="text-[10px] text-slate-500 block">x[${idx}]</span><span class="text-xs font-mono font-bold text-emerald-400">${val.toFixed(2)}</span>`;
+                containerS.appendChild(box);
+            });
+        }
+
+        // =========================================================================
+        // SECTION 3: HPC & AMDAHL'S LAW SIMULATION
+        // =========================================================================
+
+        let speedupChart = null;
+
+        function updateHPC() {
+            const p = parseInt(document.getElementById('input-p').value);
+            const f = parseFloat(document.getElementById('input-f').value);
+            const t1 = parseFloat(document.getElementById('input-t1').value);
+
+            document.getElementById('lbl-p').innerText = `${p} Nodo${p > 1 ? 's' : ''}`;
+            document.getElementById('lbl-f').innerText = `${(f * 100).toFixed(0)}%`;
+            document.getElementById('lbl-t1').innerText = `${t1.toFixed(1)} s`;
+
+            // Amdahl's Law Calculation: Sp = 1 / (f + (1 - f) / p)
+            const speedup = 1 / (f + (1 - f) / p);
+            const efficiency = (speedup / p) * 100;
+            const tp = t1 / speedup;
+
+            document.getElementById('res-speedup').innerText = `${speedup.toFixed(2)}x`;
+            document.getElementById('res-efficiency').innerText = `${efficiency.toFixed(1)}%`;
+            document.getElementById('res-tp').innerText = `${tp.toFixed(2)} s`;
+
+            renderSpeedupChart(f, p);
+        }
+
+        function renderSpeedupChart(f, activeP) {
+            const ctx = document.getElementById('chart-speedup').getContext('2d');
+
+            const pValues = [1, 2, 3, 4, 6, 8, 12, 16];
+            const speedups = pValues.map(p => 1 / (f + (1 - f) / p));
+            const linearIdeal = pValues.map(p => p);
+
+            if (speedupChart) speedupChart.destroy();
+
+            speedupChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: pValues.map(p => `${p} Nodos`),
+                    datasets: [
+                        {
+                            label: 'Speedup Amdahl Real',
+                            data: speedups,
+                            borderColor: '#10B981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                            borderWidth: 3,
+                            fill: true,
+                            tension: 0.3
+                        },
+                        {
+                            label: 'Aceleración Ideal (Lineal)',
+                            data: linearIdeal,
+                            borderColor: '#334155',
+                            borderDash: [5, 5],
+                            borderWidth: 1.5,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            grid: { color: '#1E293B' },
+                            ticks: { color: '#94A3B8' }
+                        },
+                        x: {
+                            grid: { color: '#1E293B' },
+                            ticks: { color: '#94A3B8' }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            labels: { color: '#E2E8F0' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // INITIALIZATION ON WINDOW LOAD
+        window.onload = function () {
+            calculateIntegration();
+            runIterativeSolvers();
+            updateHPC();
+            
+            window.addEventListener('resize', () => {
+                drawIntegrationCanvas();
+            });
+        };
+    </script>
+</body>
+</html>
